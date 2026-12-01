@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 const Booking = require("../models/bookings");
@@ -32,6 +33,7 @@ router.post("/create", async (req, res) => {
     }
 
     const selectedDate = new Date(bookingDate);
+
     if (Number.isNaN(selectedDate.getTime())) {
       return res.status(400).json({
         success: false,
@@ -39,7 +41,6 @@ router.post("/create", async (req, res) => {
       });
     }
 
-    // ટિકિટ આઇટમ્સ સેવ કરો
     const savedTicketItems = [];
     let calculatedTotal = 0;
 
@@ -47,7 +48,13 @@ router.post("/create", async (req, res) => {
       const quantity = Number(item.quantity);
       const subtotal = Number(item.subtotal);
 
-      if (quantity < 1 || subtotal < 0 || !item.category) {
+      if (
+        quantity < 1 ||
+        subtotal < 0 ||
+        !item.category ||
+        !Number.isFinite(quantity) ||
+        !Number.isFinite(subtotal)
+      ) {
         return res.status(400).json({
           success: false,
           message: "Invalid ticket selection",
@@ -63,7 +70,6 @@ router.post("/create", async (req, res) => {
       calculatedTotal += subtotal;
     }
 
-    // નવું બુકિંગ ઓબ્જેક્ટ બનાવો
     const booking = new Booking({
       userId,
       bookingDate: selectedDate,
@@ -86,8 +92,8 @@ router.post("/create", async (req, res) => {
       booking,
     });
   } catch (error) {
-    // 🔥 જો કોઈ એરર આવશે તો CMD માં દેખાશે
-    console.error("🔴 BACKEND ERROR:", error);
+    console.error("BACKEND ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message,
@@ -99,12 +105,48 @@ router.post("/create", async (req, res) => {
 router.get("/all", async (req, res) => {
   try {
     const bookings = await Booking.find().sort({ createdAt: -1 });
+
     return res.status(200).json({
       success: true,
       count: bookings.length,
       bookings,
     });
   } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+});
+
+// DELETE BOOKING
+router.delete("/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID",
+      });
+    }
+
+    const booking = await Booking.findByIdAndDelete(id);
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Booking deleted successfully!",
+    });
+  } catch (error) {
+    console.error("DELETE BOOKING ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: error.message,
