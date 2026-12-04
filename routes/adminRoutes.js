@@ -1,4 +1,3 @@
-
 const express = require("express");
 const Admin = require("../models/admins");
 const bcrypt = require("bcryptjs");
@@ -68,7 +67,6 @@ router.post("/register", upload.single("image"), async (req, res) => {
     });
 
     if (existingAdmin) {
-      // Remove uploaded file if email already exists
       if (req.file) {
         fs.unlinkSync(req.file.path);
       }
@@ -79,12 +77,11 @@ router.post("/register", upload.single("image"), async (req, res) => {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
+    // Hashing કાઢી નાખ્યું છે (સાદો પાસવર્ડ સેવ થશે)
     const newAdmin = new Admin({
       name,
       email: normalizedEmail,
-      password: hashedPassword,
+      password: password,
       phone,
       image: req.file
         ? `/uploads/admins/${req.file.filename}`
@@ -144,17 +141,15 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    const isMatch = await bcrypt.compare(
-      password,
-      admin.password
-    );
-
-    if (!isMatch) {
+    // સીધી સરખામણી કરો કારણ કે પાસવર્ડ હેશ (Hash) થયેલો નથી
+    if (password !== admin.password) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password"
       });
     }
+
+    // ⚠️ અહીં 'if (!isMatch)' વાળો બ્લોક કાઢી નાખ્યો છે
 
     const token = jwt.sign(
       {
@@ -191,7 +186,7 @@ router.post("/login", async (req, res) => {
 // GET ALL ADMINS
 router.get("/all", async (req, res) => {
   try {
-    const admins = await Admin.find().select("-password");
+    const admins = await Admin.find().select("+password");
 
     res.status(200).json({
       success: true,
@@ -199,6 +194,33 @@ router.get("/all", async (req, res) => {
     });
 
   } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// DELETE ADMIN
+router.delete("/delete/:id", async (req, res) => {
+  try {
+    const admin = await Admin.findByIdAndDelete(req.params.id);
+
+    if (!admin) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin not found"
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Admin Deleted Successfully"
+    });
+
+  } catch (error) {
+    console.log(error);
+
     res.status(500).json({
       success: false,
       message: error.message
